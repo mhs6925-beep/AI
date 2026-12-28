@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PAT 관찰 기록기 v0.2</title>
+<title>PAT 관찰 기록기 v0.3</title>
 <style>
 :root{--bg:#0e1113;--panel:#171c1f;--line:#2a3237;--ink:#e9eef0;--mute:#93a1a8;--amber:#f2b34b;--teal:#4fd1c5;--rose:#f27d8f;--blue:#6ea8ff;--ok:#5fd38d;--warn:#f2b34b}
 *{box-sizing:border-box}
@@ -53,7 +53,7 @@ input[type=range]{flex:1;min-width:100px}
 </head>
 <body>
 <main>
-  <h1>PAT 관찰 기록기 <span class="badge">v0.2 · 연구용 · 확정은 평가자</span></h1>
+  <h1>PAT 관찰 기록기 <span class="badge">v0.3 · 연구용 · 확정은 평가자</span></h1>
   <p class="sub">짧은 영상에서 눈·입·얼굴 방향·팔다리 움직임·소리를 재서 영상 위에 보여줍니다. 규칙으로 만든 외관 초안을 참고로 보여주고, 확정은 사람이 합니다.</p>
 
   <section id="stepPick">
@@ -101,7 +101,7 @@ input[type=range]{flex:1;min-width:100px}
   </section>
 
   <section id="stepDraft" hidden>
-    <h2>4. 평가 초안 <span class="tag x">규칙 기반 · 검증 안 됨</span></h2>
+    <h2>4. 외관 초안 (PAT 외관 항목 기준) <span class="tag x">규칙 기반 · 검증 안 됨</span></h2>
     <div id="draftBox"></div>
     <p class="hint">초안은 위 측정값에 고정된 규칙을 적용한 것이며(기기 안에서 계산, 외부 AI로 전송 없음), 기준값은 개발용이고 실제 환자에서 검증한 적이 없습니다. 자는 아이와 처진 아이, 달래지는 울음과 달래지지 않는 울음을 구분하지 못합니다. 확정은 아래에서 평가자가 합니다.</p>
   </section>
@@ -113,6 +113,8 @@ input[type=range]{flex:1;min-width:100px}
       <div><label>호흡 노력</label><select id="evB"><option value="">미평가</option><option>정상</option><option>비정상</option></select></div>
       <div><label>피부 순환</label><select id="evC"><option value="">미평가</option><option>정상</option><option>비정상</option></select></div>
     </div>
+    <div id="impBox" style="margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#11161a"></div>
+    <p class="hint">종합 인상은 PAT 교과서 표(세 축의 정상·비정상 조합)를 그대로 적용한 분류입니다. 외관은 평가자가 고르면 그 값을, 비워 두면 AI 초안을 씁니다. 호흡 노력과 피부 순환은 평가자가 본 것만 씁니다. 진단이나 처치 지시가 아닙니다.</p>
     <label>메모 (이름·생년월일 등 식별정보는 적지 마세요)</label>
     <textarea id="evMemo" rows="2"></textarea>
     <div class="row" style="margin-top:10px"><button id="btnCsv" class="primary">기록 저장(CSV)</button><span class="note" id="csvNote"></span></div>
@@ -138,7 +140,7 @@ const ASSETS = Object.assign({
   face: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
   pose: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
 }, window.__PV_ASSETS || {});
-const VERSION = 'v0.2';
+const VERSION = 'v0.3';
 const CFG = { fps: 10, maxSec: 60, anaLong: 640, sr: 16000, hop: 320, win: 768, f0Min: 150, f0Max: 1000,
   moveVisMin: 0.8, moveLagSec: 0.5, clarityMin: 0.55, voicedDbAboveNoise: 8, eyeOpenMin: 0.5, towardAngleMax: 25, towardGazeMax: 0.35, minCoverage: 0.2,
   // 외관 초안 규칙(개발용, 미검증)
@@ -302,7 +304,7 @@ async function analyzeFile(file) {
     }
     computeMove(S.frames);
     S.analysisSec = +((performance.now() - t0) / 1000).toFixed(1);
-    S.summary = summarize(S); renderSummary(S); S.draft = buildDraft(S.summary); renderDraft(S.draft);
+    S.summary = summarize(S); renderSummary(S); S.draft = buildDraft(S.summary); renderDraft(S.draft); for (const id of ['evA', 'evB', 'evC']) $(id).value = ''; renderImpression();
     $('stepSum').hidden = false; $('stepDraft').hidden = false; $('stepEval').hidden = false;
     setProg(100, `분석 완료 (${S.analysisSec}초 걸림) — 재생을 눌러 확인하세요.`);
     video.muted = false; await seekTo(0); renderAt(0);
@@ -348,7 +350,7 @@ function renderSummary(S) {
 
 /* ---------- 평가 초안(규칙 기반) ----------
    외관 축만. 호흡 노력·피부 순환은 근거가 되는 측정이 없어 초안을 내지 않는다.
-   결과는 '정상 쪽' / '확인 필요' / '초안 불가' 셋뿐이며 중증도·진단·처치를 말하지 않는다. */
+   결과는 '정상 쪽' / '확인 필요' / '우선 확인' / '초안 불가'이며 중증도·진단·처치를 말하지 않는다. */
 function buildDraft(s) {
   const D = CFG.draft, items = [], na = '초안 불가 — 이 화면은 이 축을 재지 않습니다. 평가자가 직접 관찰하세요.';
   const out = { rules: D, appearance: null, workOfBreathing: { code: 'none', label: '초안 불가', why: na }, circulation: { code: 'none', label: '초안 불가', why: na } };
@@ -357,23 +359,52 @@ function buildDraft(s) {
   const looking = s.towardPct != null && s.towardPct >= D.lookingPct;
   const moving = !!s.moveOk && s.moveP90 >= D.movingP90, still = !!s.moveOk && s.moveP90 < D.stillP90;
   const hasAudio = s.soundPct != null, vocal = hasAudio && s.soundPct >= D.vocalPct && s.loudP95AboveNoise >= D.vocalDb, silent = hasAudio && s.soundPct < D.silentPct;
-  items.push({ k: '눈', side: eyesOpen ? 'ok' : eyesClosed ? 'check' : 'mid', text: `눈을 뜬 시간 ${s.eyeOpenPct}%` + (eyesOpen ? ` (기준 ${D.eyesOpenPct}% 이상)` : eyesClosed ? ` (기준 ${D.eyesClosedPct}% 미만 — 수면·내려다봄·처짐을 구분 못 함)` : '') });
+  items.push({ k: '반응성(눈 뜸)', side: eyesOpen ? 'ok' : eyesClosed ? 'check' : 'mid', text: `눈을 뜬 시간 ${s.eyeOpenPct}%` + (eyesOpen ? ` (기준 ${D.eyesOpenPct}% 이상)` : eyesClosed ? ` (기준 ${D.eyesClosedPct}% 미만 — 수면·내려다봄·처짐을 구분 못 함)` : '') });
   items.push({ k: '시선', side: looking ? 'ok' : 'mid', text: `얼굴·시선이 카메라 쪽인 시간 ${s.towardPct}%` + (looking ? ` (기준 ${D.lookingPct}% 이상)` : ' (촬영자가 아닌 곳을 봐도 낮게 나옴)') });
-  items.push(s.moveOk ? { k: '움직임', side: moving ? 'ok' : still ? 'check' : 'mid', text: `팔다리 움직임 큰 쪽 ${s.moveP90} 어깨너비/초` + (moving ? ` (기준 ${D.movingP90} 이상)` : still ? ` (기준 ${D.stillP90} 미만 — 모델 떨림 수준)` : '') } : { k: '움직임', side: 'na', text: '팔다리 움직임 측정 불가(가려짐·화면 밖)' });
-  items.push(hasAudio ? { k: '소리', side: vocal ? 'ok' : silent ? 'check' : 'mid', text: `소리 ${s.soundPct}%` + (s.f0Median ? ` · 음높이 ${s.f0Median}Hz` : '') + ` · 배경 대비 +${Math.round(s.loudP95AboveNoise)}dB` + (vocal ? ' (힘 있는 소리 기준 충족 — 누구 소리인지는 구분 못 함)' : silent ? ' (거의 없음)' : '') } : { k: '소리', side: 'na', text: '소리 측정 불가' });
-  items.push({ k: '달래짐·근긴장·울음의 질', side: 'na', text: '재지 못함 — 평가자 관찰' });
+  items.push(s.moveOk ? { k: '근긴장·활동(움직임)', side: moving ? 'ok' : still ? 'check' : 'mid', text: `팔다리 움직임 큰 쪽 ${s.moveP90} 어깨너비/초` + (moving ? ` (기준 ${D.movingP90} 이상)` : still ? ` (기준 ${D.stillP90} 미만 — 모델 떨림 수준)` : '') } : { k: '근긴장·활동(움직임)', side: 'na', text: '팔다리 움직임 측정 불가(가려짐·화면 밖)' });
+  items.push(hasAudio ? { k: '말·울음(소리)', side: vocal ? 'ok' : silent ? 'check' : 'mid', text: `소리 ${s.soundPct}%` + (s.f0Median ? ` · 음높이 ${s.f0Median}Hz` : '') + ` · 배경 대비 +${Math.round(s.loudP95AboveNoise)}dB` + (vocal ? ' (힘 있는 소리 기준 충족 — 누구 소리인지는 구분 못 함)' : silent ? ' (거의 없음)' : '') } : { k: '말·울음(소리)', side: 'na', text: '소리 측정 불가' });
+  items.push({ k: '달래짐·울음의 질', side: 'na', text: '달래짐·울음의 질(약함·고음)·근긴장 자체는 재지 못함 — 평가자 관찰' });
   // 정상 쪽: (눈을 뜨고 움직임 또는 힘 있는 소리가 있음) 또는 (눈을 감았더라도 힘 있는 소리와 팔다리 움직임이 함께 있음 — 우는 아이는 눈을 감는 일이 흔함)
   const cryActive = vocal && moving, normalSide = (eyesOpen && (moving || vocal) && !still) || cryActive;
-  out.appearance = normalSide
+  // 우선 확인: 눈 감음 + 움직임 없음 + 소리 없음이 모두 측정으로 확인된 경우(자는 아이도 해당 — 틀려도 안전한 쪽)
+  const unresponsiveLook = eyesClosed && still && silent;
+  out.appearance = unresponsiveLook
+    ? { code: 'priority', label: '초안: 우선 확인', why: '눈을 감고 있고 팔다리 움직임과 소리가 모두 관찰되지 않음. 자는 것일 수 있으나 측정으로는 구분되지 않으니 깨워서 반응을 확인하세요.', items }
+    : normalSide
     ? { code: 'normal-side', label: '초안: 정상 쪽', why: (eyesOpen ? '눈을 뜨고 있고 ' : '눈은 감은 시간이 많지만 ') + [moving ? '팔다리 움직임' : null, vocal ? '힘 있는 소리' : null].filter(Boolean).join('·') + '이 관찰됨. 달래지는지와 울음의 질은 확인 필요.', items }
     : { code: 'check', label: '초안: 확인 필요', why: (eyesClosed ? '눈을 감은 시간이 대부분' : !eyesOpen ? '눈 뜬 시간이 기준에 못 미침' : '눈은 떴으나 움직임·소리 근거가 부족') + (still ? ', 움직임 거의 없음' : '') + (silent ? ', 소리 거의 없음' : '') + '. 비정상이라는 뜻이 아니라 측정만으로는 정상 쪽이라 할 근거가 부족하다는 뜻입니다.', items };
   return out;
 }
 function renderDraft(d) {
-  const col = { 'normal-side': 'var(--ok)', check: 'var(--amber)', none: 'var(--mute)' }, mark = { ok: '●', check: '▲', mid: '○', na: '–' }, mc = { ok: 'var(--ok)', check: 'var(--amber)', mid: 'var(--mute)', na: 'var(--mute)' };
-  const ax = (name, a) => `<tr><th>${name}</th><td><b style="color:${col[a.code]}">${a.label}</b><br><span class="note">${a.why}</span>` + (a.items && a.items.length ? '<div style="margin-top:6px">' + a.items.map(i => `<div style="font-size:.82rem"><span style="color:${mc[i.side]}">${mark[i.side]}</span> ${i.text}</div>`).join('') + '</div>' : '') + `</td></tr>`;
+  const col = { 'normal-side': 'var(--ok)', check: 'var(--amber)', priority: 'var(--rose)', none: 'var(--mute)' }, mark = { ok: '●', check: '▲', mid: '○', na: '–' }, mc = { ok: 'var(--ok)', check: 'var(--amber)', mid: 'var(--mute)', na: 'var(--mute)' };
+  const ax = (name, a) => `<tr><th>${name}</th><td><b style="color:${col[a.code]}">${a.label}</b><br><span class="note">${a.why}</span>` + (a.items && a.items.length ? '<div style="margin-top:6px">' + a.items.map(i => `<div style="font-size:.82rem"><span style="color:${mc[i.side]}">${mark[i.side]}</span> <span style="color:var(--mute)">${i.k}</span> — ${i.text}</div>`).join('') + '</div>' : '') + `</td></tr>`;
   $('draftBox').innerHTML = `<table><tbody>${ax('외관', d.appearance)}${ax('호흡 노력', d.workOfBreathing)}${ax('피부 순환', d.circulation)}</tbody></table><div class="note" style="margin-top:6px">● 정상 쪽 근거 · ▲ 확인이 필요한 근거 · ○ 어느 쪽도 아님 · – 측정 없음</div>`;
 }
+
+/* ---------- PAT 종합 인상(교과서 표) ----------
+   세 축의 정상(N)/비정상(A) 조합 → 일반 인상. 표 자체가 기준이며 이 앱이 만든 기준이 아니다.
+   외관: 평가자 값 우선, 없으면 초안(정상 쪽=N, 우선 확인=A로 가정, 확인 필요=미정). 호흡·순환: 평가자 값만. */
+const PAT_TABLE = { NNN: ['안정', 'stable'], ANN: ['중추신경계·대사 이상 가능', 'sick'], NAN: ['호흡곤란', 'sick'], AAN: ['호흡부전 가능', 'sick'], NNA: ['보상성 쇼크 가능', 'sick'], ANA: ['비보상성 쇼크 가능', 'sick'], AAA: ['심폐부전 가능', 'sick'], NAA: ['호흡곤란 + 순환 이상(교과서 표에 없는 조합)', 'sick'] };
+function patImpression(draft, ev) {
+  const m = v => v === '정상' ? 'N' : v === '비정상' ? 'A' : null;
+  let A = m(ev.appearance), aSrc = A ? '평가자' : null;
+  const dc = draft && draft.appearance ? draft.appearance.code : 'none';
+  if (!A) { if (dc === 'normal-side') { A = 'N'; aSrc = 'AI 초안(정상 쪽)'; } else if (dc === 'priority') { A = 'A'; aSrc = 'AI 초안(우선 확인 → 비정상으로 가정)'; } else aSrc = dc === 'check' ? 'AI 초안(확인 필요 — 미정)' : '없음'; }
+  const W = m(ev.workOfBreathing), C = m(ev.circulation), out = { A, W, C, aSrc, draftCode: dc };
+  if (!W || !C) { out.code = 'incomplete'; out.head = dc === 'priority' && !ev.appearance ? '우선 확인 — 깨워서 반응을 보세요' : '종합 인상: 입력 필요'; out.detail = '호흡 노력과 피부 순환을 평가자가 선택하면 교과서 표에 따른 종합 인상이 나옵니다.' + (A === 'A' ? ' 외관이 비정상이면 다른 두 축과 관계없이 교과서상 즉시 평가 대상입니다.' : ''); return out; }
+  if (!A) { const n = PAT_TABLE['N' + W + C], a = PAT_TABLE['A' + W + C]; out.code = 'pending-appearance'; out.head = n[1] === 'stable' ? '종합 인상: 외관 확정 필요' : '종합 인상: 즉시 평가 쪽 (외관 확정 필요)'; out.detail = `외관이 정상이면 "${n[0]}", 비정상이면 "${a[0]}"입니다. 외관 초안이 '확인 필요'라 평가자가 외관을 골라야 확정됩니다.`; return out; }
+  const r = PAT_TABLE[A + W + C]; out.code = r[1]; out.label = r[0];
+  out.head = r[1] === 'stable' ? '종합 인상: 안정 쪽' : `종합 인상: 즉시 평가 쪽 — ${r[0]}`;
+  out.detail = r[1] === 'stable' ? '세 축 모두 정상으로 입력됨(교과서 분류: 안정).' : '한 축 이상이 비정상(교과서 분류). 진단이 아니며, 실제 판단과 처치는 평가자와 지침을 따릅니다.';
+  return out;
+}
+function currentEval() { return { appearance: $('evA').value || null, workOfBreathing: $('evB').value || null, circulation: $('evC').value || null, memo: $('evMemo').value || null }; }
+function renderImpression() {
+  if (!S || !S.draft) return; const p = patImpression(S.draft, currentEval()); S.impression = p;
+  const color = p.code === 'stable' ? 'var(--ok)' : p.code === 'sick' || /우선 확인|즉시 평가/.test(p.head) ? 'var(--rose)' : 'var(--amber)', nm = v => v === 'N' ? '정상' : v === 'A' ? '비정상' : '미정';
+  $('impBox').innerHTML = `<div style="font-size:1.05rem;font-weight:800;color:${color}">${p.head}</div><div class="note" style="margin-top:4px">${p.detail}</div><div class="note" style="margin-top:6px">근거 — 외관: ${nm(p.A)} (${p.aSrc}) · 호흡 노력: ${nm(p.W)} (${p.W ? '평가자' : '미입력'}) · 피부 순환: ${nm(p.C)} (${p.C ? '평가자' : '미입력'})</div>`;
+}
+for (const id of ['evA', 'evB', 'evC']) $(id).addEventListener('change', renderImpression);
 
 /* ---------- 그리기 ---------- */
 function poly(ctx, pts, conns, sx, sy) { ctx.beginPath(); for (const c of conns) { ctx.moveTo(pts[2 * c.start] * sx, pts[2 * c.start + 1] * sy); ctx.lineTo(pts[2 * c.end] * sx, pts[2 * c.end + 1] * sy); } ctx.stroke(); }
@@ -442,14 +473,15 @@ for (const id of ['fileCam', 'filePick']) $(id).addEventListener('change', ev =>
 /* ---------- CSV ---------- */
 function buildCsv() {
   if (!S || !S.summary) return '';
-  const ev = { appearance: $('evA').value || null, workOfBreathing: $('evB').value || null, circulation: $('evC').value || null, memo: $('evMemo').value || null };
+  const ev = currentEval(), imp = patImpression(S.draft, ev);
   const L = ['# PAT 관찰 기록기 ' + VERSION + ' — 측정값 기록(자동 판정 없음, 연구용)', '# created: ' + new Date().toISOString(),
     '# video: ' + JSON.stringify({ analyzedSec: S.dur, fullSec: +S.fullDur.toFixed(2), width: S.vw, height: S.vh, analysisW: S.W, analysisH: S.H, fps: CFG.fps, sizeMB: S.file.sizeMB, type: S.file.type, analysisTookSec: S.analysisSec }),
     '# definitions: ' + JSON.stringify({ eye_open: '1 − 눈 감김 블렌드셰이프(좌우 평균)', ear: '눈 세로÷가로(랜드마크)', mouth_ratio: '입술 안쪽 세로÷가로', face_angle_deg: '얼굴 법선이 카메라 축에서 벗어난 각도', gaze_off: '시선 블렌드셰이프 치우침 크기', toward_cam: `각도≤${CFG.towardAngleMax}° 그리고 gaze_off≤${CFG.towardGazeMax} (개발용 기준)`, move: `어깨 중점 기준 팔꿈치·손목·무릎·발목(가시도≥${CFG.moveVisMin}, 화면 안)의 상대 위치를 ±0.2초 중앙값으로 고른 뒤 ${CFG.moveLagSec}초 전과의 차이, 어깨너비/초; 정지 사진 시험의 바닥값 약 0.1`, sound: `${CFG.f0Min}~${CFG.f0Max}Hz 주기성(≥${CFG.clarityMin}) + 배경 대비 +${CFG.voicedDbAboveNoise}dB 이상; 화자 구분 없음` }),
     '# summary(측정): ' + JSON.stringify(S.summary),
     '# draft(규칙 기반 초안 — 개발용 기준, 미검증): ' + JSON.stringify({ appearance: S.draft && { code: S.draft.appearance.code, label: S.draft.appearance.label, items: (S.draft.appearance.items || []).map(i => i.k + ':' + i.side) }, workOfBreathing: 'none', circulation: 'none', rules: CFG.draft }),
     '# evaluator(사람 입력): ' + JSON.stringify(ev),
-    '# draft_vs_evaluator(외관): ' + JSON.stringify({ draft: S.draft ? S.draft.appearance.code : null, evaluator: ev.appearance, agree: !S.draft || !ev.appearance || S.draft.appearance.code === 'none' ? null : ((S.draft.appearance.code === 'normal-side') === (ev.appearance === '정상')) }),
+    '# pat_impression(교과서 표 적용 — 외관은 평가자 값 우선, 없으면 초안; 호흡·순환은 평가자 값만): ' + JSON.stringify({ code: imp.code, head: imp.head, label: imp.label || null, A: imp.A, W: imp.W, C: imp.C, appearanceSource: imp.aSrc }),
+    '# draft_vs_evaluator(외관): ' + JSON.stringify({ draft: S.draft ? S.draft.appearance.code : null, evaluator: ev.appearance, agree: !S.draft || !ev.appearance || S.draft.appearance.code === 'none' || S.draft.appearance.code === 'check' ? null : ((S.draft.appearance.code === 'normal-side') === (ev.appearance === '정상')) }),
     't_s,face,eye_open,eye_open_L,eye_open_R,ear,mouth_ratio,jaw_open,face_angle_deg,gaze_off,toward_cam,pose,move_sw_per_s,move_joints,cheek_r,cheek_g,cheek_b,snd_db_above_noise,snd_voiced,f0_hz'];
   const n = (v, d = 3) => v == null || !isFinite(v) ? '' : (+v.toFixed(d));
   for (const f of S.frames) { const a = audioAt(f.t); L.push([f.t.toFixed(1), f.face ? 1 : 0, n(f.eye), n(f.eyeL), n(f.eyeR), n(f.ear), n(f.mouth), n(f.jaw), n(f.angle, 1), n(f.gazeOff), f.toward == null ? '' : f.toward, f.pose ? 1 : 0, n(f.move), f.moveN || '', f.rgb ? f.rgb[0] : '', f.rgb ? f.rgb[1] : '', f.rgb ? f.rgb[2] : '', a ? n(a.db, 1) : '', a ? (a.voiced ? 1 : 0) : '', a && a.voiced && a.f0 ? Math.round(a.f0) : ''].join(',')); }
@@ -458,7 +490,7 @@ function buildCsv() {
 $('btnCsv').addEventListener('click', () => { const t = buildCsv(); if (!t) return; const name = 'pat_view_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv';
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); $('csvNote').textContent = '저장: ' + name; } catch (e) { $('csvNote').textContent = '저장 실패: ' + (e && e.message || e); } });
 
-window.__pv = { CFG, computeMove, buildDraft, analyzeFile, analyzeAudioSamples, buildCsv, get state() { return S; }, get busy() { return busy; } };
+window.__pv = { CFG, computeMove, buildDraft, patImpression, analyzeFile, analyzeAudioSamples, buildCsv, get state() { return S; }, get busy() { return busy; } };
 </script>
 </body>
 </html>
