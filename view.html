@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PAT 관찰 기록기 v0.1</title>
+<title>PAT 관찰 기록기 v0.2</title>
 <style>
 :root{--bg:#0e1113;--panel:#171c1f;--line:#2a3237;--ink:#e9eef0;--mute:#93a1a8;--amber:#f2b34b;--teal:#4fd1c5;--rose:#f27d8f;--blue:#6ea8ff;--ok:#5fd38d;--warn:#f2b34b}
 *{box-sizing:border-box}
@@ -53,8 +53,8 @@ input[type=range]{flex:1;min-width:100px}
 </head>
 <body>
 <main>
-  <h1>PAT 관찰 기록기 <span class="badge">v0.1 · 연구용 · 자동 판정 없음</span></h1>
-  <p class="sub">짧은 영상에서 눈·입·얼굴 방향·팔다리 움직임·소리를 재서 영상 위에 보여줍니다. 판정은 하지 않으며, 평가 칸은 사람이 채웁니다.</p>
+  <h1>PAT 관찰 기록기 <span class="badge">v0.2 · 연구용 · 확정은 평가자</span></h1>
+  <p class="sub">짧은 영상에서 눈·입·얼굴 방향·팔다리 움직임·소리를 재서 영상 위에 보여줍니다. 규칙으로 만든 외관 초안을 참고로 보여주고, 확정은 사람이 합니다.</p>
 
   <section id="stepPick">
     <h2>1. 영상</h2>
@@ -91,7 +91,7 @@ input[type=range]{flex:1;min-width:100px}
         <div class="bar"><span>소리 세기</span><div class="track"><div class="fill" id="bSnd" style="background:#c9a0ff"></div></div><span class="val" id="vSnd">—</span></div>
       </div>
     </div>
-    <div id="legend"><b>측정</b>: 눈 · 입 · 얼굴 방향 · 팔다리 움직임 · 소리 &nbsp;/&nbsp; <i>판정</i>: 평가자 입력 (자동 판정 없음)</div>
+    <div id="legend"><b>측정</b>: 눈 · 입 · 얼굴 방향 · 팔다리 움직임 · 소리 &nbsp;/&nbsp; <i>판정</i>: 평가자 입력 (초안은 참고용)</div>
   </section>
 
   <section id="stepSum" hidden>
@@ -100,8 +100,14 @@ input[type=range]{flex:1;min-width:100px}
     <p class="hint">모두 화면에서 잰 값이며 정상·비정상 기준이 아닙니다. 수치는 조명·거리·각도·주변 소음의 영향을 받습니다. 실제 환자에서 정확도를 검증한 적이 없습니다.</p>
   </section>
 
+  <section id="stepDraft" hidden>
+    <h2>4. 평가 초안 <span class="tag x">규칙 기반 · 검증 안 됨</span></h2>
+    <div id="draftBox"></div>
+    <p class="hint">초안은 위 측정값에 고정된 규칙을 적용한 것이며(기기 안에서 계산, 외부 AI로 전송 없음), 기준값은 개발용이고 실제 환자에서 검증한 적이 없습니다. 자는 아이와 처진 아이, 달래지는 울음과 달래지지 않는 울음을 구분하지 못합니다. 확정은 아래에서 평가자가 합니다.</p>
+  </section>
+
   <section id="stepEval" hidden>
-    <h2>4. 평가자 입력 <span class="tag x">사람이 판단</span></h2>
+    <h2>5. 평가자 입력 <span class="tag x">사람이 판단</span></h2>
     <div class="three">
       <div><label>외관</label><select id="evA"><option value="">미평가</option><option>정상</option><option>비정상</option></select></div>
       <div><label>호흡 노력</label><select id="evB"><option value="">미평가</option><option>정상</option><option>비정상</option></select></div>
@@ -114,7 +120,7 @@ input[type=range]{flex:1;min-width:100px}
 
   <section>
     <h2>알아둘 것</h2>
-    <p class="note" style="margin:0">· 기술 검증용 시제품입니다. 진단·처치 권고를 하지 않으며 진료에 쓰는 것을 전제로 하지 않습니다.<br>
+    <p class="note" style="margin:0">· 기술 검증용 시제품입니다. 초안은 참고용이며 진단·중증도·처치 권고를 하지 않고, 진료에 쓰는 것을 전제로 하지 않습니다.<br>
     · 영상·소리 분석은 브라우저 안에서 합니다. 외부에서 받는 것은 분석 라이브러리와 모델 파일뿐입니다(MediaPipe Tasks Vision 0.10.32, Face Landmarker·Pose Landmarker lite — Apache-2.0).<br>
     · 눈 뜸은 모델의 눈 감김 추정값, 입 벌림은 입술 안쪽 세로÷가로, 얼굴 정면은 얼굴이 카메라 축에서 벗어난 각도, 움직임은 어깨 기준 팔꿈치·손목·무릎·발목의 0.5초간 상대 이동(어깨너비/초; 정지 사진 시험에서 바닥값 약 0.1이라 그 이하는 구분 못 함), 소리는 150~1000Hz 범위의 주기성 있는 소리입니다. 누구의 소리인지(아이·보호자)는 구분하지 못합니다.<br>
     · 아래를 내려다보면 눈을 감은 것으로 읽힐 수 있고, 팔다리가 가려지거나 화면 밖이면 움직임은 '측정 불가'로 나옵니다.<br>
@@ -132,9 +138,11 @@ const ASSETS = Object.assign({
   face: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
   pose: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task'
 }, window.__PV_ASSETS || {});
-const VERSION = 'v0.1';
+const VERSION = 'v0.2';
 const CFG = { fps: 10, maxSec: 60, anaLong: 640, sr: 16000, hop: 320, win: 768, f0Min: 150, f0Max: 1000,
-  moveVisMin: 0.8, moveLagSec: 0.5, clarityMin: 0.55, voicedDbAboveNoise: 8, eyeOpenMin: 0.5, towardAngleMax: 25, towardGazeMax: 0.35, minCoverage: 0.2 };
+  moveVisMin: 0.8, moveLagSec: 0.5, clarityMin: 0.55, voicedDbAboveNoise: 8, eyeOpenMin: 0.5, towardAngleMax: 25, towardGazeMax: 0.35, minCoverage: 0.2,
+  // 외관 초안 규칙(개발용, 미검증)
+  draft: { eyesOpenPct: 50, eyesClosedPct: 20, lookingPct: 30, movingP90: 0.3, stillP90: 0.15, vocalPct: 10, vocalDb: 15, silentPct: 5 } };
 const $ = id => document.getElementById(id);
 const video = $('vid'), stage = $('stage'), sctx = stage.getContext('2d');
 const ana = document.createElement('canvas'), actx = ana.getContext('2d', { willReadFrequently: true });
@@ -266,7 +274,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function analyzeFile(file) {
   if (busy) return; busy = true; cancel = false; stopPlay(); $('err').textContent = ''; $('btnCancel').hidden = false;
-  ['stepView', 'stepSum', 'stepEval'].forEach(id => $(id).hidden = true);
+  ['stepView', 'stepSum', 'stepDraft', 'stepEval'].forEach(id => $(id).hidden = true);
   const t0 = performance.now();
   try {
     await loadModels();
@@ -294,8 +302,8 @@ async function analyzeFile(file) {
     }
     computeMove(S.frames);
     S.analysisSec = +((performance.now() - t0) / 1000).toFixed(1);
-    S.summary = summarize(S); renderSummary(S);
-    $('stepSum').hidden = false; $('stepEval').hidden = false;
+    S.summary = summarize(S); renderSummary(S); S.draft = buildDraft(S.summary); renderDraft(S.draft);
+    $('stepSum').hidden = false; $('stepDraft').hidden = false; $('stepEval').hidden = false;
     setProg(100, `분석 완료 (${S.analysisSec}초 걸림) — 재생을 눌러 확인하세요.`);
     video.muted = false; await seekTo(0); renderAt(0);
   } catch (e) { fail(e && e.message || String(e)); setProg(0, ''); $('progWrap').hidden = true; }
@@ -336,6 +344,35 @@ function renderSummary(S) {
   const sw = S.frames.filter(f => f.rgb); const step = Math.max(1, Math.floor(sw.length / 40));
   rows.push(['피부 순환', `창백·얼룩·청색증 ${X}<br><span class="note">뺨 색 견본(참고용 — 조명·화이트밸런스 영향이 커서 이 색으로 판단할 수 없음)</span><div id="swatches">${sw.filter((_, i) => i % step === 0).map(f => `<span style="background:rgb(${f.rgb.join(',')})"></span>`).join('')}</div>`]);
   tb.innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join('');
+}
+
+/* ---------- 평가 초안(규칙 기반) ----------
+   외관 축만. 호흡 노력·피부 순환은 근거가 되는 측정이 없어 초안을 내지 않는다.
+   결과는 '정상 쪽' / '확인 필요' / '초안 불가' 셋뿐이며 중증도·진단·처치를 말하지 않는다. */
+function buildDraft(s) {
+  const D = CFG.draft, items = [], na = '초안 불가 — 이 화면은 이 축을 재지 않습니다. 평가자가 직접 관찰하세요.';
+  const out = { rules: D, appearance: null, workOfBreathing: { code: 'none', label: '초안 불가', why: na }, circulation: { code: 'none', label: '초안 불가', why: na } };
+  if (!s.faceOk) { out.appearance = { code: 'none', label: '초안 불가', why: `얼굴 검출이 부족합니다(${s.faceFrames}/${s.frames}프레임).`, items }; return out; }
+  const eyesOpen = s.eyeOpenPct != null && s.eyeOpenPct >= D.eyesOpenPct, eyesClosed = s.eyeOpenPct != null && s.eyeOpenPct < D.eyesClosedPct;
+  const looking = s.towardPct != null && s.towardPct >= D.lookingPct;
+  const moving = !!s.moveOk && s.moveP90 >= D.movingP90, still = !!s.moveOk && s.moveP90 < D.stillP90;
+  const hasAudio = s.soundPct != null, vocal = hasAudio && s.soundPct >= D.vocalPct && s.loudP95AboveNoise >= D.vocalDb, silent = hasAudio && s.soundPct < D.silentPct;
+  items.push({ k: '눈', side: eyesOpen ? 'ok' : eyesClosed ? 'check' : 'mid', text: `눈을 뜬 시간 ${s.eyeOpenPct}%` + (eyesOpen ? ` (기준 ${D.eyesOpenPct}% 이상)` : eyesClosed ? ` (기준 ${D.eyesClosedPct}% 미만 — 수면·내려다봄·처짐을 구분 못 함)` : '') });
+  items.push({ k: '시선', side: looking ? 'ok' : 'mid', text: `얼굴·시선이 카메라 쪽인 시간 ${s.towardPct}%` + (looking ? ` (기준 ${D.lookingPct}% 이상)` : ' (촬영자가 아닌 곳을 봐도 낮게 나옴)') });
+  items.push(s.moveOk ? { k: '움직임', side: moving ? 'ok' : still ? 'check' : 'mid', text: `팔다리 움직임 큰 쪽 ${s.moveP90} 어깨너비/초` + (moving ? ` (기준 ${D.movingP90} 이상)` : still ? ` (기준 ${D.stillP90} 미만 — 모델 떨림 수준)` : '') } : { k: '움직임', side: 'na', text: '팔다리 움직임 측정 불가(가려짐·화면 밖)' });
+  items.push(hasAudio ? { k: '소리', side: vocal ? 'ok' : silent ? 'check' : 'mid', text: `소리 ${s.soundPct}%` + (s.f0Median ? ` · 음높이 ${s.f0Median}Hz` : '') + ` · 배경 대비 +${Math.round(s.loudP95AboveNoise)}dB` + (vocal ? ' (힘 있는 소리 기준 충족 — 누구 소리인지는 구분 못 함)' : silent ? ' (거의 없음)' : '') } : { k: '소리', side: 'na', text: '소리 측정 불가' });
+  items.push({ k: '달래짐·근긴장·울음의 질', side: 'na', text: '재지 못함 — 평가자 관찰' });
+  // 정상 쪽: (눈을 뜨고 움직임 또는 힘 있는 소리가 있음) 또는 (눈을 감았더라도 힘 있는 소리와 팔다리 움직임이 함께 있음 — 우는 아이는 눈을 감는 일이 흔함)
+  const cryActive = vocal && moving, normalSide = (eyesOpen && (moving || vocal) && !still) || cryActive;
+  out.appearance = normalSide
+    ? { code: 'normal-side', label: '초안: 정상 쪽', why: (eyesOpen ? '눈을 뜨고 있고 ' : '눈은 감은 시간이 많지만 ') + [moving ? '팔다리 움직임' : null, vocal ? '힘 있는 소리' : null].filter(Boolean).join('·') + '이 관찰됨. 달래지는지와 울음의 질은 확인 필요.', items }
+    : { code: 'check', label: '초안: 확인 필요', why: (eyesClosed ? '눈을 감은 시간이 대부분' : !eyesOpen ? '눈 뜬 시간이 기준에 못 미침' : '눈은 떴으나 움직임·소리 근거가 부족') + (still ? ', 움직임 거의 없음' : '') + (silent ? ', 소리 거의 없음' : '') + '. 비정상이라는 뜻이 아니라 측정만으로는 정상 쪽이라 할 근거가 부족하다는 뜻입니다.', items };
+  return out;
+}
+function renderDraft(d) {
+  const col = { 'normal-side': 'var(--ok)', check: 'var(--amber)', none: 'var(--mute)' }, mark = { ok: '●', check: '▲', mid: '○', na: '–' }, mc = { ok: 'var(--ok)', check: 'var(--amber)', mid: 'var(--mute)', na: 'var(--mute)' };
+  const ax = (name, a) => `<tr><th>${name}</th><td><b style="color:${col[a.code]}">${a.label}</b><br><span class="note">${a.why}</span>` + (a.items && a.items.length ? '<div style="margin-top:6px">' + a.items.map(i => `<div style="font-size:.82rem"><span style="color:${mc[i.side]}">${mark[i.side]}</span> ${i.text}</div>`).join('') + '</div>' : '') + `</td></tr>`;
+  $('draftBox').innerHTML = `<table><tbody>${ax('외관', d.appearance)}${ax('호흡 노력', d.workOfBreathing)}${ax('피부 순환', d.circulation)}</tbody></table><div class="note" style="margin-top:6px">● 정상 쪽 근거 · ▲ 확인이 필요한 근거 · ○ 어느 쪽도 아님 · – 측정 없음</div>`;
 }
 
 /* ---------- 그리기 ---------- */
@@ -409,7 +446,10 @@ function buildCsv() {
   const L = ['# PAT 관찰 기록기 ' + VERSION + ' — 측정값 기록(자동 판정 없음, 연구용)', '# created: ' + new Date().toISOString(),
     '# video: ' + JSON.stringify({ analyzedSec: S.dur, fullSec: +S.fullDur.toFixed(2), width: S.vw, height: S.vh, analysisW: S.W, analysisH: S.H, fps: CFG.fps, sizeMB: S.file.sizeMB, type: S.file.type, analysisTookSec: S.analysisSec }),
     '# definitions: ' + JSON.stringify({ eye_open: '1 − 눈 감김 블렌드셰이프(좌우 평균)', ear: '눈 세로÷가로(랜드마크)', mouth_ratio: '입술 안쪽 세로÷가로', face_angle_deg: '얼굴 법선이 카메라 축에서 벗어난 각도', gaze_off: '시선 블렌드셰이프 치우침 크기', toward_cam: `각도≤${CFG.towardAngleMax}° 그리고 gaze_off≤${CFG.towardGazeMax} (개발용 기준)`, move: `어깨 중점 기준 팔꿈치·손목·무릎·발목(가시도≥${CFG.moveVisMin}, 화면 안)의 상대 위치를 ±0.2초 중앙값으로 고른 뒤 ${CFG.moveLagSec}초 전과의 차이, 어깨너비/초; 정지 사진 시험의 바닥값 약 0.1`, sound: `${CFG.f0Min}~${CFG.f0Max}Hz 주기성(≥${CFG.clarityMin}) + 배경 대비 +${CFG.voicedDbAboveNoise}dB 이상; 화자 구분 없음` }),
-    '# summary(측정): ' + JSON.stringify(S.summary), '# evaluator(사람 입력): ' + JSON.stringify(ev),
+    '# summary(측정): ' + JSON.stringify(S.summary),
+    '# draft(규칙 기반 초안 — 개발용 기준, 미검증): ' + JSON.stringify({ appearance: S.draft && { code: S.draft.appearance.code, label: S.draft.appearance.label, items: (S.draft.appearance.items || []).map(i => i.k + ':' + i.side) }, workOfBreathing: 'none', circulation: 'none', rules: CFG.draft }),
+    '# evaluator(사람 입력): ' + JSON.stringify(ev),
+    '# draft_vs_evaluator(외관): ' + JSON.stringify({ draft: S.draft ? S.draft.appearance.code : null, evaluator: ev.appearance, agree: !S.draft || !ev.appearance || S.draft.appearance.code === 'none' ? null : ((S.draft.appearance.code === 'normal-side') === (ev.appearance === '정상')) }),
     't_s,face,eye_open,eye_open_L,eye_open_R,ear,mouth_ratio,jaw_open,face_angle_deg,gaze_off,toward_cam,pose,move_sw_per_s,move_joints,cheek_r,cheek_g,cheek_b,snd_db_above_noise,snd_voiced,f0_hz'];
   const n = (v, d = 3) => v == null || !isFinite(v) ? '' : (+v.toFixed(d));
   for (const f of S.frames) { const a = audioAt(f.t); L.push([f.t.toFixed(1), f.face ? 1 : 0, n(f.eye), n(f.eyeL), n(f.eyeR), n(f.ear), n(f.mouth), n(f.jaw), n(f.angle, 1), n(f.gazeOff), f.toward == null ? '' : f.toward, f.pose ? 1 : 0, n(f.move), f.moveN || '', f.rgb ? f.rgb[0] : '', f.rgb ? f.rgb[1] : '', f.rgb ? f.rgb[2] : '', a ? n(a.db, 1) : '', a ? (a.voiced ? 1 : 0) : '', a && a.voiced && a.f0 ? Math.round(a.f0) : ''].join(',')); }
@@ -418,7 +458,7 @@ function buildCsv() {
 $('btnCsv').addEventListener('click', () => { const t = buildCsv(); if (!t) return; const name = 'pat_view_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.csv';
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); $('csvNote').textContent = '저장: ' + name; } catch (e) { $('csvNote').textContent = '저장 실패: ' + (e && e.message || e); } });
 
-window.__pv = { CFG, computeMove, analyzeFile, analyzeAudioSamples, buildCsv, get state() { return S; }, get busy() { return busy; } };
+window.__pv = { CFG, computeMove, buildDraft, analyzeFile, analyzeAudioSamples, buildCsv, get state() { return S; }, get busy() { return busy; } };
 </script>
 </body>
 </html>
